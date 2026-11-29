@@ -467,7 +467,37 @@
         padding: 18px;
       }
     }
+
+    /* زر اتصل بنا */
+    .header-action {
+      display: inline-block;
+      background: var(--burgundy);
+      color: #fff;
+      border: 1px solid var(--gold);
+      border-radius: 30px;
+      padding: 8px 18px;
+      font-weight: 800;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .header-action:hover { background: var(--burgundy-light); }
+
+    #contact { scroll-margin-top: 90px; }
+
+    /* مسافة قبل زر اكتشف المنيو */
+    .hero p { margin-bottom: 24px; }
   </style>
+  <link rel="icon" type="image/jpeg" href="logo.jpg">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_SA">
+  <meta property="og:site_name" content="حلويات العمدة">
+  <meta property="og:title" content="حلويات العمدة | المنيو">
+  <meta property="og:description" content="اكتشفوا تشكيلة حلويات العمدة. مكة المكرمة، العزيزية، شارع عبدالله الخياط.">
+  <meta property="og:url" content="https://7oda96.github.io/alomda-sweets/">
+  <meta property="og:image" content="https://7oda96.github.io/alomda-sweets/logo.jpg">
+  <meta property="og:image:alt" content="شعار حلويات العمدة">
+  <meta name="twitter:card" content="summary">
 </head>
 
 <body>
@@ -835,7 +865,7 @@ function renderCategories() {
         console.error('خطأ تحميل المنيو:', error);
 
         menuMessage.textContent =
-          'تعذر تحميل المنيو. برجاء التأكد من صلاحيات القراءة والاتصال بقاعدة البيانات.';
+          'تعذر تحميل المنيو. تأكد من اتصالك بالإنترنت وحاول تاني.';
       }
     }
 
