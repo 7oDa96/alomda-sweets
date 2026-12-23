@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -11,7 +10,29 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://gbetyfaobnwoqajjdcls.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://gbetyfaobnwoqajjdcls.supabase.co">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+
+  <!-- بداية طلب المنيو من أول الصفحة (من غير ما نستنى باقي الصفحة) -->
+  <script>
+    (function () {
+      var URL_BASE = 'https://gbetyfaobnwoqajjdcls.supabase.co';
+      var KEY = 'sb_publishable__sT-DJTstMDdYx2eMi0A_g_AyLfj92n';
+      var query =
+        '/rest/v1/menu_items?select=id,name,category,price,min_price,max_price,image_url,weight_options,sort_order' +
+        '&restaurant=eq.sweets&is_available=eq.true&order=sort_order.asc,id.asc';
+      var options = { headers: { apikey: KEY, Accept: 'application/json' } };
+      if (window.AbortSignal && AbortSignal.timeout) {
+        options.signal = AbortSignal.timeout(15000);
+      }
+      window.__menuReq = fetch(URL_BASE + query, options).then(function (res) {
+        if (!res.ok) { throw new Error('HTTP ' + res.status); }
+        return res.json();
+      });
+      window.__menuReq.catch(function () {});
+    })();
+  </script>
 
   <style>
     :root {
@@ -487,6 +508,38 @@
 
     /* مسافة قبل زر اكتشف المنيو */
     .hero p { margin-bottom: 24px; }
+
+    /* كروت التحميل الشكلية */
+    .skeleton .sk-img,
+    .skeleton .sk-line {
+      background: linear-gradient(90deg, #f3e7d3 25%, #fbf3e6 37%, #f3e7d3 63%);
+      background-size: 400% 100%;
+      animation: sk-shimmer 1.4s ease infinite;
+    }
+    .skeleton .sk-img { height: 220px; }
+    .skeleton .sk-line { height: 16px; border-radius: 8px; margin-bottom: 10px; }
+    .skeleton .sk-line.short { width: 40%; }
+    .skeleton:hover { transform: none; }
+    @keyframes sk-shimmer {
+      0% { background-position: 100% 50%; }
+      100% { background-position: 0 50%; }
+    }
+    @media (max-width: 580px) { .skeleton .sk-img { height: 230px; } }
+    @media (prefers-reduced-motion: reduce) {
+      .skeleton .sk-img, .skeleton .sk-line { animation: none; }
+    }
+
+    .retry-button {
+      margin-top: 12px;
+      border: 1px solid var(--gold);
+      background: var(--burgundy);
+      color: #fff;
+      padding: 8px 22px;
+      border-radius: 25px;
+      font-family: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
   </style>
   <link rel="icon" type="image/jpeg" href="logo.jpg">
   <meta property="og:type" content="website">
@@ -648,228 +701,247 @@
 </footer>
 
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <script>
-    const SUPABASE_URL =
-      'https://gbetyfaobnwoqajjdcls.supabase.co';
+    (function () {
+      var CACHE_KEY = 'alomda_sweets_menu_v1';
 
-    const SUPABASE_KEY =
-      'sb_publishable__sT-DJTstMDdYx2eMi0A_g_AyLfj92n';
+      var menuData = [];
+      var selectedCategory = '';
 
-    const db = window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY
-    );
+      var menuGrid = document.getElementById('menuGrid');
+      var categoryList = document.getElementById('categoryList');
+      var menuMessage = document.getElementById('menuMessage');
 
-    let menuData = [];
-    let selectedCategory = 'الكل';
-
-    const menuGrid = document.getElementById('menuGrid');
-    const categoryList = document.getElementById('categoryList');
-    const menuMessage = document.getElementById('menuMessage');
-
-    function escapeHTML(value) {
-      return String(value ?? '').replace(/[&<>"']/g, char => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-      })[char]);
-    }
-
-    function formatPrice(value) {
-      return Number(value).toFixed(2) + ' ريال';
-    }
-
-    function getItemPrice(item) {
-      if (
-        item.min_price !== null &&
-        item.max_price !== null &&
-        Number(item.min_price) !== Number(item.max_price)
-      ) {
-        return 'من ' + formatPrice(item.min_price) +
-          ' إلى ' + formatPrice(item.max_price);
+      function fmt(value) {
+        return Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
       }
 
-      return formatPrice(item.price);
-    }
-
-    function getActiveWeights(item) {
-      if (!Array.isArray(item.weight_options)) {
-        return [];
+      function getItemPrice(item) {
+        var min = item.min_price;
+        var max = item.max_price;
+        if (min !== null && min !== undefined && max !== null && max !== undefined &&
+            Number(min) !== Number(max)) {
+          return 'من ' + fmt(min) + ' إلى ' + fmt(max) + ' ريال';
+        }
+        return fmt(item.price) + ' ريال';
       }
 
-      return item.weight_options.filter(weight =>
-        weight &&
-        weight.is_active === true
-      );
-    }
-
-  
-function renderCategories() {
-  const categories = [
-    ...new Set(menuData.map(item => item.category).filter(Boolean))
-  ];
-
-  if (!categories.includes(selectedCategory)) {
-    selectedCategory = categories[0] || '';
-  }
-
-  categoryList.replaceChildren();
-
-  categories.forEach(category => {
-    const button = document.createElement('button');
-
-    button.className =
-      'category-button' +
-      (category === selectedCategory ? ' active' : '');
-
-    button.textContent = category;
-
-    button.addEventListener('click', () => {
-      selectedCategory = category;
-      renderCategories();
-      renderItems();
-    });
-
-    categoryList.appendChild(button);
-  });
-}
-
-    function renderItems() {
-      menuGrid.replaceChildren();
-
-     const items = menuData.filter(item =>
-  item.category === selectedCategory
-);
-
-      if (!items.length) {
-        menuMessage.textContent = 'لا توجد أصناف في هذا القسم حاليًا.';
-        menuMessage.style.display = 'block';
-        return;
+      function getActiveWeights(item) {
+        if (!Array.isArray(item.weight_options)) { return []; }
+        return item.weight_options.filter(function (w) { return w && w.is_active === true; });
       }
 
-      menuMessage.style.display = 'none';
+      function readCache() {
+        try {
+          var raw = localStorage.getItem(CACHE_KEY);
+          if (!raw) { return null; }
+          var parsed = JSON.parse(raw);
+          return (parsed && Array.isArray(parsed.data) && parsed.data.length) ? parsed.data : null;
+        } catch (e) { return null; }
+      }
 
-      items.forEach(item => {
-        const card = document.createElement('article');
-        card.className = 'menu-card';
+      function writeCache(data) {
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), data: data })); }
+        catch (e) {}
+      }
 
-        let imageHTML = '';
+      function clearCache() {
+        try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
+      }
 
-        if (item.image_url) {
-          const image = document.createElement('img');
-          image.className = 'item-image';
-          image.alt = item.name || 'صنف من حلويات العمدة';
-          image.loading = 'lazy';
-          image.src = item.image_url;
+      function showSkeleton() {
+        menuMessage.style.display = 'none';
+        categoryList.replaceChildren();
+        menuGrid.replaceChildren();
+        for (var i = 0; i < 6; i++) {
+          var card = document.createElement('article');
+          card.className = 'menu-card skeleton';
+          card.setAttribute('aria-hidden', 'true');
 
-          image.addEventListener('error', () => {
-            const placeholder = document.createElement('div');
-            placeholder.className = 'image-placeholder';
-            placeholder.textContent = '✦';
-            image.replaceWith(placeholder);
+          var img = document.createElement('div');
+          img.className = 'sk-img';
+
+          var content = document.createElement('div');
+          content.className = 'item-content';
+
+          var l1 = document.createElement('div');
+          l1.className = 'sk-line';
+          var l2 = document.createElement('div');
+          l2.className = 'sk-line short';
+
+          content.append(l1, l2);
+          card.append(img, content);
+          menuGrid.appendChild(card);
+        }
+      }
+
+      function renderCategories() {
+        var categories = [];
+        menuData.forEach(function (item) {
+          if (item.category && categories.indexOf(item.category) === -1) {
+            categories.push(item.category);
+          }
+        });
+
+        if (categories.indexOf(selectedCategory) === -1) {
+          selectedCategory = categories[0] || '';
+        }
+
+        categoryList.replaceChildren();
+
+        categories.forEach(function (category) {
+          var button = document.createElement('button');
+          button.className = 'category-button' + (category === selectedCategory ? ' active' : '');
+          button.textContent = category;
+          button.addEventListener('click', function () {
+            selectedCategory = category;
+            renderCategories();
+            renderItems();
           });
+          categoryList.appendChild(button);
+        });
+      }
 
-          card.appendChild(image);
-        } else {
-          const placeholder = document.createElement('div');
-          placeholder.className = 'image-placeholder';
-          placeholder.textContent = '✦';
-          card.appendChild(placeholder);
-        }
+      function renderItems() {
+        menuGrid.replaceChildren();
 
-        const content = document.createElement('div');
-        content.className = 'item-content';
+        var items = menuData.filter(function (item) {
+          return item.category === selectedCategory;
+        });
 
-        const name = document.createElement('h3');
-        name.textContent = item.name || '';
-
-        const price = document.createElement('div');
-        price.className = 'item-price';
-        price.textContent = getItemPrice(item);
-
-        content.append(name, price);
-
-        const weights = getActiveWeights(item);
-
-        if (weights.length) {
-          const weightBox = document.createElement('div');
-          weightBox.className = 'item-weights';
-
-          const heading = document.createElement('div');
-          heading.className = 'item-weights-title';
-          heading.textContent = 'الأوزان المتاحة';
-
-          weightBox.appendChild(heading);
-
-          weights.forEach(weight => {
-            const row = document.createElement('div');
-            row.className = 'weight-row';
-
-            const weightName = document.createElement('span');
-            weightName.textContent = weight.name || '';
-
-            const weightPrice = document.createElement('strong');
-            weightPrice.textContent = formatPrice(weight.price);
-
-            row.append(weightName, weightPrice);
-            weightBox.appendChild(row);
-          });
-
-          content.appendChild(weightBox);
-        }
-
-        card.appendChild(content);
-        menuGrid.appendChild(card);
-      });
-    }
-
-    async function loadMenu() {
-      menuMessage.style.display = 'block';
-      menuMessage.textContent = 'جارٍ تحميل أصناف حلويات العمدة...';
-
-      menuGrid.replaceChildren();
-      categoryList.replaceChildren();
-
-      try {
-        const { data, error } = await db
-          .from('menu_items')
-          .select(
-            'id, name, category, price, min_price, max_price, image_url, weight_options, sort_order'
-          )
-          .eq('restaurant', 'sweets')
-          .eq('is_available', true)
-          .order('sort_order', { ascending: true });
-
-        if (error) {
-          throw error;
-        }
-
-        menuData = data || [];
-
-        if (!menuData.length) {
-          menuMessage.textContent =
-            'لا توجد أصناف مفعّلة للعرض حاليًا.';
+        if (!items.length) {
+          menuMessage.textContent = 'لا توجد أصناف في هذا القسم حاليًا.';
+          menuMessage.style.display = 'block';
           return;
         }
 
-        selectedCategory = 'الكل';
+        menuMessage.style.display = 'none';
 
+        items.forEach(function (item, index) {
+          var card = document.createElement('article');
+          card.className = 'menu-card';
+
+          function addPlaceholder() {
+            var placeholder = document.createElement('div');
+            placeholder.className = 'image-placeholder';
+            placeholder.textContent = '✦';
+            return placeholder;
+          }
+
+          if (item.image_url) {
+            var image = document.createElement('img');
+            image.className = 'item-image';
+            image.alt = item.name || 'صنف من حلويات العمدة';
+            image.decoding = 'async';
+            // أول 3 صور تتحمل فورًا، والباقي كسول
+            image.loading = index < 3 ? 'eager' : 'lazy';
+            if (index < 3) { image.setAttribute('fetchpriority', 'high'); }
+            image.addEventListener('error', function () {
+              image.replaceWith(addPlaceholder());
+            });
+            image.src = item.image_url;
+            card.appendChild(image);
+          } else {
+            card.appendChild(addPlaceholder());
+          }
+
+          var content = document.createElement('div');
+          content.className = 'item-content';
+
+          var name = document.createElement('h3');
+          name.textContent = item.name || '';
+
+          var price = document.createElement('div');
+          price.className = 'item-price';
+          price.textContent = getItemPrice(item);
+
+          content.append(name, price);
+
+          var weights = getActiveWeights(item);
+          if (weights.length) {
+            var weightBox = document.createElement('div');
+            weightBox.className = 'item-weights';
+
+            var heading = document.createElement('div');
+            heading.className = 'item-weights-title';
+            heading.textContent = 'الأوزان المتاحة';
+            weightBox.appendChild(heading);
+
+            weights.forEach(function (weight) {
+              var row = document.createElement('div');
+              row.className = 'weight-row';
+
+              var weightName = document.createElement('span');
+              weightName.textContent = weight.name || '';
+
+              var weightPrice = document.createElement('strong');
+              weightPrice.textContent = fmt(weight.price) + ' ريال';
+
+              row.append(weightName, weightPrice);
+              weightBox.appendChild(row);
+            });
+
+            content.appendChild(weightBox);
+          }
+
+          card.appendChild(content);
+          menuGrid.appendChild(card);
+        });
+      }
+
+      function applyData(data) {
+        menuData = data;
         renderCategories();
         renderItems();
-
-      } catch (error) {
-        console.error('خطأ تحميل المنيو:', error);
-
-        menuMessage.textContent =
-          'تعذر تحميل المنيو. تأكد من اتصالك بالإنترنت وحاول تاني.';
       }
-    }
 
-    loadMenu();
+      function showError() {
+        menuGrid.replaceChildren();
+        categoryList.replaceChildren();
+        menuMessage.textContent = 'تعذر تحميل المنيو. تأكد من اتصالك بالإنترنت وحاول تاني.';
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'retry-button';
+        retry.textContent = 'إعادة المحاولة';
+        retry.addEventListener('click', function () { location.reload(); });
+        menuMessage.appendChild(document.createElement('br'));
+        menuMessage.appendChild(retry);
+        menuMessage.style.display = 'block';
+      }
+
+      // 1) لو فيه منيو محفوظ من زيارة سابقة، اعرضه فورًا
+      var cached = readCache();
+      var shown = '';
+      if (cached) {
+        applyData(cached);
+        shown = JSON.stringify(cached);
+      } else {
+        showSkeleton();
+      }
+
+      // 2) هات المنيو الحديث (الطلب بدأ من أول الصفحة) وحدّث العرض لو اختلف
+      window.__menuReq.then(function (data) {
+        data = data || [];
+
+        if (!data.length) {
+          clearCache();
+          menuGrid.replaceChildren();
+          categoryList.replaceChildren();
+          menuMessage.textContent = 'لا توجد أصناف مفعّلة للعرض حاليًا.';
+          menuMessage.style.display = 'block';
+          return;
+        }
+
+        var fresh = JSON.stringify(data);
+        if (fresh === shown) { return; }
+
+        writeCache(data);
+        applyData(data);
+      }).catch(function (error) {
+        console.error('خطأ تحميل المنيو:', error);
+        if (!cached) { showError(); }
+      });
+    })();
   </script>
 
 </body>
